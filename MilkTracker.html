@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Milk Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#1a7a4a;--green-light:#e8f5ee;--green-mid:#4caf50;
+  --blue:#1565c0;--blue-light:#e3f0ff;
+  --orange:#e65100;--orange-light:#fff3e0;
+  --bg:#f4f6f8;--card:#fff;--border:#e0e0e0;
+  --text:#1a1a2e;--muted:#6b7280;
+  --danger:#c62828;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+nav{background:#fff;border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:0;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px #0001}
+.nav-brand{font-size:18px;font-weight:700;color:var(--green);margin-right:32px;padding:16px 0;display:flex;align-items:center;gap:8px}
+.nav-brand span{font-size:22px}
+.nav-tabs{display:flex;gap:0}
+.nav-tab{padding:18px 20px;font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;transition:.2s;white-space:nowrap}
+.nav-tab:hover{color:var(--text)}
+.nav-tab.active{color:var(--green);border-bottom-color:var(--green)}
+main{max-width:1100px;margin:0 auto;padding:28px 20px}
+.card{background:var(--card);border-radius:12px;border:1px solid var(--border);padding:24px;margin-bottom:20px}
+.card-title{font-size:16px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media(max-width:600px){.grid-2,.grid-3{grid-template-columns:1fr}}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;text-align:center}
+.stat-val{font-size:28px;font-weight:700;color:var(--green)}
+.stat-label{font-size:13px;color:var(--muted);margin-top:4px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.cal-nav{display:flex;gap:8px;align-items:center}
+.cal-nav button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px;transition:.2s}
+.cal-nav button:hover{background:var(--green-light);border-color:var(--green)}
+.cal-month{font-size:16px;font-weight:600;min-width:160px;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-day-name{text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:4px 0;text-transform:uppercase}
+.cal-day{border:1px solid var(--border);border-radius:8px;min-height:68px;padding:6px;cursor:pointer;transition:.15s;position:relative;background:#fff}
+.cal-day:hover{border-color:var(--green);box-shadow:0 0 0 2px #1a7a4a22}
+.cal-day.today{border-color:var(--green);border-width:2px}
+.cal-day.other-month{opacity:.35;pointer-events:none}
+.cal-day.bill-period{background:#fffde7}
+.cal-day.selected{border-color:var(--green);border-width:2px;box-shadow:0 0 0 3px #1a7a4a33}
+.day-num{font-size:11px;font-weight:600;color:var(--muted)}
+.day-count{margin-top:4px;font-size:20px;font-weight:800;color:var(--green);text-align:center}
+.day-count.zero{color:var(--danger)}
+.day-count.low{color:#f9a825}
+.pack-icons{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;margin-top:2px}
+.pack-dot{width:8px;height:8px;border-radius:50%}
+.entry-panel{background:#f8fffe;border:1px solid #c8e6c9;border-radius:10px;padding:20px;margin-top:16px}
+.entry-title{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--green)}
+.entry-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.entry-row label{font-size:13px;font-weight:500;min-width:80px}
+.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.stepper button{border:none;background:#fff;padding:8px 14px;cursor:pointer;font-size:16px;font-weight:700;color:var(--text);transition:.15s}
+.stepper button:hover{background:var(--green-light);color:var(--green)}
+.stepper span{min-width:36px;text-align:center;font-size:15px;font-weight:700;background:#fff;padding:8px 0}
+select,input[type=text],input[type=number],input[type=color]{border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px;font-family:inherit;outline:none;transition:.2s;background:#fff}
+select:focus,input:focus{border-color:var(--green);box-shadow:0 0 0 2px #1a7a4a22}
+.btn{border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:#145f38}
+.btn-secondary{background:#fff;color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--bg)}
+.btn-danger{background:#fce8e8;color:var(--danger);border:1px solid #f5c6c6}
+.btn-danger:hover{background:#f5c6c6}
+.btn-bill{background:linear-gradient(135deg,#1a7a4a,#2e7d32);color:#fff;font-size:15px;padding:12px 28px}
+.btn-export{background:#1565c0;color:#fff}
+.btn-export:hover{background:#0d47a1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:#f9fafb;text-align:left;padding:10px 14px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+.bill-card{background:linear-gradient(135deg,#e8f5ee,#f1f8e9);border:2px solid #a5d6a7;border-radius:14px;padding:28px}
+.bill-title{font-size:22px;font-weight:800;color:var(--green);margin-bottom:4px}
+.bill-period{font-size:13px;color:var(--muted);margin-bottom:20px}
+.bill-line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #c8e6c9;font-size:14px}
+.bill-total{display:flex;justify-content:space-between;padding:14px 0 0;font-size:18px;font-weight:800;color:var(--green)}
+.bill-sub{font-size:13px;color:var(--muted);margin-top:4px}
+.price-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.price-label{display:flex;align-items:center;gap:8px;min-width:120px;font-size:14px;font-weight:500}
+.color-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a7a4a;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:0 4px 16px #0003;z-index:999;transform:translateY(80px);opacity:0;transition:.3s;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.bill-banner{background:linear-gradient(135deg,#fff8e1,#fffde7);border:2px solid #ffd54f;border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.bill-banner-icon{font-size:28px}
+.bill-banner-text{flex:1}
+.bill-banner-title{font-weight:700;color:#e65100;font-size:15px}
+.bill-banner-sub{font-size:13px;color:var(--muted);margin-top:2px}
+#file-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(244,246,248,0.95);display:flex;align-items:center;justify-content:center;z-index:2000;backdrop-filter:blur(4px)}
+@media(max-width:700px){
+  nav{padding:0 12px}
+  main{padding:16px 10px}
+  .cal-day{min-height:52px}
+  .day-count{font-size:16px}
+}
+</style>
+</head>
+<body>
+
+<div id="file-overlay">
+  <div class="card" style="max-width:400px; text-align:center; padding:32px; box-shadow:0 8px 30px rgba(0,0,0,0.1)">
+    <div style="font-size:40px;margin-bottom:16px">🥛</div>
+    <h2>Milk Tracker Data</h2>
+    <p style="color:var(--muted); margin: 16px 0; font-size:14px; line-height:1.6">
+      Please select your Milk Tracker Excel file to continue.<br>
+      This allows the app to save directly to your local file.
+    </p>
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:24px; flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="openFile()">Open Existing File</button>
+      <button class="btn btn-secondary" onclick="createFile()">Create New File</button>
+      <div id="reconnect-btn" style="display:none; width:100%; margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
+        <p style="font-size:12px; color:var(--muted); margin-bottom:8px">Previously connected file found:</p>
+        <button class="btn btn-primary" style="background:#1565c0" onclick="reconnectFile()">Reconnect to <span id="reconnect-name"></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-brand"><span>🥛</span> Milk Tracker</div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showTab('dashboard')">Dashboard</div>
+    <div class="nav-tab" onclick="showTab('calendar')">Calendar</div>
+    <div class="nav-tab" onclick="showTab('bill')">Bill</div>
+    <div class="nav-tab" onclick="showTab('settings')">Settings</div>
+  </div>
+</nav>
+
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+let fileHandle = null;
+let state = defaultState();
+
+const DB_NAME = 'MilkTrackerDB';
+const STORE_NAME = 'handles';
+
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME);
+    request.onsuccess = e => resolve(e.target.result);
+    request.onerror = () => reject();
+  });
+}
+
+async function setFileHandle(handle) {
+  const db = await initDB();
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(handle, 'excelFile');
+    tx.oncomplete = () => resolve();
+  });
+}
+
+async function getFileHandle() {
+  const db = await initDB();
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const request = tx.objectStore(STORE_NAME).get('excelFile');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+}
+
+async function verifyPermission(fileHandle, withUserGesture = false) {
+  const opts = { mode: 'readwrite' };
+  if ((await fileHandle.queryPermission(opts)) === 'granted') {
+    return true;
+  }
+  if (withUserGesture) {
+    if ((await fileHandle.requestPermission(opts)) === 'granted') {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function initApp() {
+  fileHandle = await getFileHandle();
+  if (fileHandle) {
+    const hasPerm = await verifyPermission(fileHandle, false);
+    if (hasPerm) {
+      await loadStateFromFile();
+      document.getElementById('file-overlay').style.display = 'none';
+      render();
+    } else {
+      document.getElementById('reconnect-btn').style.display = 'inline-block';
+      document.getElementById('reconnect-name').textContent = fileHandle.name;
+    }
+  }
+}
+
+async function reconnectFile() {
+  const hasPerm = await verifyPermission(fileHandle, true);
+  if (hasPerm) {
+    await loadStateFromFile();
+    document.getElementById('file-overlay').style.display = 'none';
+    render();
+  }
+}
+
+window.addEventListener('load', initApp);
+
+function defaultState() {
+  return {
+    milkTypes: [
+      { id: 'green', name: 'Green', color: '#4caf50', price: 23.50 },
+      { id: 'blue', name: 'Blue', color: '#1565c0', price: 21.00 },
+      { id: 'orange', name: 'Orange', color: '#e65100', price: 26.00 }
+    ],
+    defaultCount: 2,
+    defaultType: 'green',
+    billPeriodStartDay: 6,
+    entries: {},
+    viewMonth: new Date().getMonth(),
+    viewYear: new Date().getFullYear(),
+    selectedDates: [today()],
+  };
+}
+
+async function openFile() {
+  try {
+    [fileHandle] = await window.showOpenFilePicker({
+      types: [{ description: 'Excel Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }]
+    });
+    await setFileHandle(fileHandle);
+    await loadStateFromFile();
+    document.getElementById('file-overlay').style.display = 'none';
+    render();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function createFile() {
+  try {
+    fileHandle = await window.showSaveFilePicker({
+      suggestedName: 'MilkTracker.xlsx',
+      types: [{ description: 'Excel Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }]
+    });
+    await setFileHandle(fileHandle);
+    state = defaultState();
+    await saveStateToFile();
+    document.getElementById('file-overlay').style.display = 'none';
+    render();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function loadStateFromFile() {
+  try {
+    const file = await fileHandle.getFile();
+    const data = await file.arrayBuffer();
+    const wb = XLSX.read(data, {type: 'array'});
+    
+    if (wb.Sheets['Settings']) {
+      const settingsData = XLSX.utils.sheet_to_json(wb.Sheets['Settings']);
+      if (settingsData.length > 0) {
+        const s = settingsData[0];
+        state.defaultCount = parseInt(s.defaultCount) || 2;
+        state.defaultType = s.defaultType || 'green';
+        state.billPeriodStartDay = parseInt(s.billPeriodStartDay) || 6;
+        if (s.milkTypes) {
+          try { state.milkTypes = JSON.parse(s.milkTypes); } catch(e){}
+        }
+      }
+    }
+
+    state.entries = {};
+    wb.SheetNames.forEach(sheetName => {
+      if (sheetName !== 'Settings' && sheetName !== 'Summary') {
+        const sheetData = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
+        let headerIdx = -1;
+        for (let i = 0; i < Math.min(sheetData.length, 10); i++) {
+          const row = sheetData[i];
+          if (row && row.length >= 3 && row.includes('Date') && row.includes('Packs')) {
+            headerIdx = i;
+            break;
+          }
+        }
+        
+        if (headerIdx !== -1) {
+          const headers = sheetData[headerIdx];
+          const dateIdx = headers.indexOf('Date');
+          const packsIdx = headers.indexOf('Packs');
+          const typeIdx = headers.indexOf('Type');
+          const rateIdx = headers.indexOf('Rate (₹)');
+          
+          for (let i = headerIdx + 1; i < sheetData.length; i++) {
+            const rowArr = sheetData[i];
+            if (!rowArr || rowArr.length === 0) continue;
+            
+            const dateVal = rowArr[dateIdx];
+            const packsVal = rowArr[packsIdx];
+            const typeVal = rowArr[typeIdx];
+            const rateVal = rateIdx !== -1 ? rowArr[rateIdx] : null;
+            
+            if (dateVal && packsVal !== undefined && typeVal) {
+                if (String(dateVal).includes('Total') || String(rowArr[4]) === 'Total:') continue;
+                
+                let dateStr = dateVal;
+                if (typeof dateVal === 'number') {
+                    const jsDate = new Date(Math.round((dateVal - 25569)*86400*1000));
+                    const tzOffset = jsDate.getTimezoneOffset() * 60000;
+                    dateStr = fmt(new Date(jsDate.getTime() + tzOffset));
+                } else if (typeof dateVal === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+                    const d = new Date(dateVal);
+                    if (!isNaN(d.getTime())) dateStr = fmt(d);
+                }
+
+                const rowType = String(typeVal).trim();
+                let typeObj = state.milkTypes.find(t => t.name.toLowerCase() === rowType.toLowerCase() || t.id.toLowerCase() === rowType.toLowerCase());
+                 
+                if (!typeObj) {
+                     typeObj = { 
+                         id: rowType.toLowerCase().replace(/[^a-z0-9]/g, '') || 'unknown', 
+                         name: rowType, 
+                         price: parseFloat(rateVal) || 0, 
+                         color: '#888888' 
+                     };
+                     state.milkTypes.push(typeObj);
+                } else if (rateVal !== null && !wb.Sheets['Settings']) {
+                     typeObj.price = parseFloat(rateVal);
+                }
+
+                state.entries[dateStr] = { count: parseInt(packsVal), type: typeObj.id };
+            }
+          }
+        }
+      }
+    });
+  } catch(e) {
+    console.error(e);
+    toast("Error reading file.");
+  }
+}
+
+async function saveStateToFile() {
+  if (!fileHandle) return;
+  toast("Saving...");
+  const wb = XLSX.utils.book_new();
+
+  const settingsObj = {
+    defaultCount: state.defaultCount,
+    defaultType: state.defaultType,
+    billPeriodStartDay: state.billPeriodStartDay,
+    milkTypes: JSON.stringify(state.milkTypes)
+  };
+  const settingsWs = XLSX.utils.json_to_sheet([settingsObj]);
+  XLSX.utils.book_append_sheet(wb, settingsWs, 'Settings');
+
+  const periodMap = {};
+  Object.entries(state.entries).sort(([a],[b])=>a>b?1:-1).forEach(([d,e])=>{
+    const dt = parseDate(d);
+    let periodStart;
+    if(dt.getDate() >= state.billPeriodStartDay) {
+      periodStart = new Date(dt.getFullYear(), dt.getMonth(), state.billPeriodStartDay);
+    } else {
+      periodStart = new Date(dt.getFullYear(), dt.getMonth()-1, state.billPeriodStartDay);
+    }
+    const key = `${periodStart.getFullYear()}-${String(periodStart.getMonth()+1).padStart(2,'0')}`;
+    const label = periodStart.toLocaleString('default',{month:'short',year:'numeric'});
+    if(!periodMap[key]) periodMap[key] = { label, entries: [], start: periodStart };
+    periodMap[key].entries.push([d, e]);
+  });
+
+  Object.entries(periodMap).sort(([a],[b])=>a>b?1:-1).forEach(([key, period]) => {
+    let endDt = new Date(period.start.getFullYear(), period.start.getMonth()+1, state.billPeriodStartDay - 1);
+    const sheetName = period.label.replace(/\s/g,'_').slice(0,31);
+    const aoa = [];
+    aoa.push([`Milk Bill — ${period.label}`]);
+    aoa.push([]);
+    aoa.push(['Date','Day','Packs','Type','Rate (₹)','Amount (₹)']);
+    let total = 0;
+    period.entries.forEach(([d,e])=>{
+      const dt = parseDate(d);
+      const day = dt.toLocaleString('default',{weekday:'short'});
+      const typeObj = state.milkTypes.find(t => t.id === e.type) || {name: e.type, price: 0};
+      const amt = e.count * typeObj.price;
+      total += amt;
+      aoa.push([d, day, e.count, typeObj.name, typeObj.price, parseFloat(amt.toFixed(2))]);
+    });
+    aoa.push([]);
+    aoa.push(['','','','','Total:', parseFloat(total.toFixed(2))]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:14},{wch:8},{wch:8},{wch:10},{wch:12},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  if (Object.keys(periodMap).length === 0) {
+    const ws = XLSX.utils.aoa_to_sheet([['No entries yet']]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Data');
+  }
+
+  const wbout = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  try {
+    const writable = await fileHandle.createWritable();
+    await writable.write(wbout);
+    await writable.close();
+    toast("Saved successfully.");
+  } catch (err) {
+    console.error("Save failed", err);
+    toast("Failed to save to Excel. Browser permission required.");
+  }
+}
+
+function today() {
+  const d = new Date();
+  return fmt(d);
+}
+
+function fmt(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
+}
+
+function parseDate(s) {
+  const [y,m,d] = s.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+
+function monthName(m, y) {
+  return new Date(y, m, 1).toLocaleString('default', {month:'long', year:'numeric'});
+}
+
+function getTypeObj(id) {
+  return state.milkTypes.find(t => t.id === id) || { name: id, color: '#ccc', price: 0 };
+}
+
+function getBillPeriod(refDate) {
+  const d = refDate || new Date();
+  const sDay = state.billPeriodStartDay;
+  let start, end;
+  if (d.getDate() >= sDay) {
+    start = new Date(d.getFullYear(), d.getMonth(), sDay);
+    end   = new Date(d.getFullYear(), d.getMonth()+1, sDay - 1);
+  } else {
+    start = new Date(d.getFullYear(), d.getMonth()-1, sDay);
+    end   = new Date(d.getFullYear(), d.getMonth(), sDay - 1);
+  }
+  return { start, end };
+}
+
+function inBillPeriod(dateStr, period) {
+  const d = parseDate(dateStr);
+  return d >= period.start && d <= period.end;
+}
+
+function isBillDay() {
+  return new Date().getDate() === state.billPeriodStartDay;
+}
+
+let currentTab = 'dashboard';
+let billPeriodOffset = 0; 
+let isMultiSelect = false;
+
+function getBillPeriodByOffset(offset) {
+  const base = getBillPeriod();
+  const s = new Date(base.start.getFullYear(), base.start.getMonth() + offset, state.billPeriodStartDay);
+  const e = new Date(s.getFullYear(), s.getMonth() + 1, state.billPeriodStartDay - 1);
+  return { start: s, end: e };
+}
+
+function navBillPeriod(delta) {
+  billPeriodOffset += delta;
+  if (billPeriodOffset > 0) billPeriodOffset = 0;
+  render();
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  state.billEditDate = null;
+  document.querySelectorAll('.nav-tab').forEach((el,i) => {
+    const tabs = ['dashboard','calendar','bill','settings'];
+    el.classList.toggle('active', tabs[i] === tab);
+  });
+  render();
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (currentTab === 'dashboard')  app.innerHTML = renderDashboard();
+  if (currentTab === 'calendar')   app.innerHTML = renderCalendar();
+  if (currentTab === 'bill')       app.innerHTML = renderBill();
+  if (currentTab === 'settings')   app.innerHTML = renderSettings();
+}
+
+function renderDashboard() {
+  const todayStr = today();
+  const entry = state.entries[todayStr] || { count: state.defaultCount, type: state.defaultType };
+  const period = getBillPeriod();
+
+  let periodPacks = 0, periodCost = 0;
+  Object.entries(state.entries).forEach(([d, e]) => {
+    if (inBillPeriod(d, period)) {
+      periodPacks += e.count;
+      periodCost  += e.count * getTypeObj(e.type).price;
+    }
+  });
+
+  const todayEntry = state.entries[todayStr];
+  const billBanner = isBillDay() ? `
+    <div class="bill-banner">
+      <div class="bill-banner-icon">📋</div>
+      <div class="bill-banner-text">
+        <div class="bill-banner-title">Bill Generation Day!</div>
+        <div class="bill-banner-sub">Today is the ${state.billPeriodStartDay} — time to check your monthly milk bill.</div>
+      </div>
+      <button class="btn btn-bill" onclick="showTab('bill')">View Bill</button>
+    </div>` : '';
+
+  return `
+    ${billBanner}
+    <div class="card">
+      <div class="card-title">📅 Today — ${formatDateLabel(todayStr)}</div>
+      <div class="entry-panel">
+        <div class="entry-title">Update today's milk</div>
+        <div class="entry-row">
+          <label>Packs</label>
+          <div class="stepper">
+            <button onclick="adjustToday(-1)">−</button>
+            <span id="today-count">${entry.count}</span>
+            <button onclick="adjustToday(1)">+</button>
+          </div>
+        </div>
+        <div class="entry-row">
+          <label>Type</label>
+          <select id="today-type">
+            ${state.milkTypes.map(t=>`<option value="${t.id}" ${entry.type===t.id?'selected':''}>${t.name} (₹${t.price})</option>`).join('')}
+          </select>
+        </div>
+        <div class="entry-row">
+          <button class="btn btn-primary" onclick="saveToday()">Save Today's Entry</button>
+          ${todayEntry ? `<button class="btn btn-danger" onclick="clearToday()">Clear</button>` : ''}
+        </div>
+        ${todayEntry ? `<div style="font-size:13px;color:var(--green);margin-top:4px">✓ Saved: ${todayEntry.count} pack(s) · ${getTypeObj(todayEntry.type).name}</div>` : ''}
+      </div>
+    </div>
+    <div class="grid-3" style="margin-bottom:20px">
+      <div class="stat"><div class="stat-val">${periodPacks}</div><div class="stat-label">Packs this period</div></div>
+      <div class="stat"><div class="stat-val">₹${periodCost.toFixed(2)}</div><div class="stat-label">Bill so far</div></div>
+      <div class="stat"><div class="stat-val">${Object.keys(state.entries).filter(d=>inBillPeriod(d,period)).length}</div><div class="stat-label">Days tracked</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📊 Current Bill Period &nbsp;<span style="font-size:13px;font-weight:400;color:var(--muted)">${fmtDate(period.start)} → ${fmtDate(period.end)}</span></div>
+      <table>
+        <thead><tr><th>Date</th><th>Packs</th><th>Type</th><th>Cost</th></tr></thead>
+        <tbody>
+          ${Object.entries(state.entries)
+            .filter(([d])=>inBillPeriod(d,period))
+            .sort(([a],[b])=>a>b?1:-1)
+            .map(([d,e])=>{
+              const t = getTypeObj(e.type);
+              return `
+              <tr>
+                <td>${formatDateLabel(d)}</td>
+                <td><strong>${e.count}</strong></td>
+                <td><span class="badge" style="background:${t.color}22; color:${t.color}">⬤ ${t.name}</span></td>
+                <td>₹${(e.count * t.price).toFixed(2)}</td>
+              </tr>`}).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">No entries yet for this period</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderCalendar() {
+  const vm = state.viewMonth;
+  const vy = state.viewYear;
+  // Use mid-month to determine the active bill period
+  const period = getBillPeriod(new Date(vy, vm, 15));
+  const firstDay = new Date(vy, vm, 1).getDay();
+  const daysInMonth = new Date(vy, vm+1, 0).getDate();
+  const daysInPrev = new Date(vy, vm, 0).getDate();
+  const todayStr = today();
+  const selStrs = state.selectedDates || [];
+  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  let cells = '';
+  for(let i=0;i<firstDay;i++){
+    const d = daysInPrev - firstDay + 1 + i;
+    cells += `<div class="cal-day other-month"><div class="day-num">${d}</div></div>`;
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const ds = `${vy}-${String(vm+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const entry = state.entries[ds];
+    const isToday = ds===todayStr;
+    const isSel = selStrs.includes(ds);
+    const inPeriod = inBillPeriod(ds, period);
+    const cls = ['cal-day',isToday?'today':'',isSel?'selected':'',inPeriod?'bill-period':''].filter(Boolean).join(' ');
+    
+    let dots = '';
+    let countClass = '';
+    if(entry && entry.count!==undefined){
+       countClass = entry.count===0?'zero':(entry.count<2?'low':'');
+       const tColor = getTypeObj(entry.type).color;
+       for(let i=0;i<Math.min(entry.count,6);i++) dots += `<div class="pack-dot" style="background:${tColor}"></div>`;
+    }
+    
+    cells += `
+      <div class="${cls}" onclick="selectDay('${ds}', event)">
+        <div class="day-num">${d}${isToday?' ●':''}</div>
+        ${entry !== undefined ? `<div class="day-count ${countClass}">${entry.count}</div>` : ''}
+        <div class="pack-icons">${dots}</div>
+      </div>`;
+  }
+  const totalCells = firstDay + daysInMonth;
+  const rem = totalCells % 7 === 0 ? 0 : 7 - (totalCells%7);
+  for(let i=1;i<=rem;i++) cells += `<div class="cal-day other-month"><div class="day-num">${i}</div></div>`;
+
+  let editTitle = '✏️ Edit';
+  if (selStrs.length === 1) editTitle += ` — ${formatDateLabel(selStrs[0])}`;
+  else if (selStrs.length > 1) editTitle += ` — ${selStrs.length} Days Selected`;
+  else editTitle += ` — No Days Selected`;
+
+  const selEntry = selStrs.length > 0 && state.entries[selStrs[0]] ? state.entries[selStrs[0]] : { count: state.defaultCount, type: state.defaultType };
+
+  return `
+    <div class="card">
+      <div class="cal-header">
+        <div class="cal-nav">
+          <button onclick="navMonth(-1)">← Prev</button>
+          <div class="cal-month">${monthName(vm,vy)}</div>
+          <button onclick="navMonth(1)">Next →</button>
+        </div>
+        <div style="font-size:13px; display:flex; align-items:center; gap:6px">
+          <input type="checkbox" id="multi-select" ${isMultiSelect ? 'checked' : ''} onchange="isMultiSelect=this.checked"> 
+          <label for="multi-select">Multi-select</label>
+        </div>
+      </div>
+      <div class="cal-grid">
+        ${dayNames.map(n=>`<div class="cal-day-name">${n}</div>`).join('')}
+        ${cells}
+      </div>
+    </div>
+    <div class="card" id="day-editor" ${selStrs.length===0?'style="opacity:0.5;pointer-events:none"':''}>
+      <div class="card-title">${editTitle}</div>
+      <div class="entry-panel">
+        <div class="entry-row">
+          <label>Packs</label>
+          <div class="stepper">
+            <button onclick="adjustSel(-1)">−</button>
+            <span id="sel-count">${selEntry.count}</span>
+            <button onclick="adjustSel(1)">+</button>
+          </div>
+        </div>
+        <div class="entry-row">
+          <label>Type</label>
+          <select id="sel-type">
+            ${state.milkTypes.map(t=>`<option value="${t.id}" ${selEntry.type===t.id?'selected':''}>${t.name} (₹${t.price})</option>`).join('')}
+          </select>
+        </div>
+        <div class="entry-row">
+          <button class="btn btn-primary" onclick="saveSel()">Save</button>
+          ${selStrs.some(d => state.entries[d])?`<button class="btn btn-danger" onclick="clearSel()">Clear</button>`:''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderBill() {
+  const period = billPeriodOffset === 0 ? getBillPeriod() : getBillPeriodByOffset(billPeriodOffset);
+  const isCurrentPeriod = billPeriodOffset === 0;
+  const isPastPeriod = billPeriodOffset < 0;
+
+  const entries = Object.entries(state.entries)
+    .filter(([d])=>inBillPeriod(d,period))
+    .sort(([a],[b])=>a>b?1:-1);
+
+  const summary = {};
+  let totalCost = 0;
+  state.milkTypes.forEach(t => summary[t.id] = { count: 0, cost: 0 });
+
+  entries.forEach(([d,e])=>{
+    if(!summary[e.type]) summary[e.type] = {count:0, cost:0};
+    summary[e.type].count += e.count;
+    const cost = e.count * getTypeObj(e.type).price;
+    summary[e.type].cost += cost;
+    totalCost += cost;
+  });
+
+  const periodLabel = period.start.toLocaleString('default',{month:'long',year:'numeric'});
+  const editingDay  = state.billEditDate;
+  const editEntry   = editingDay ? (state.entries[editingDay] || { count: state.defaultCount, type: state.defaultType }) : null;
+
+  const editPanel = editingDay ? `
+    <div class="card" id="bill-edit-panel" style="border:2px solid #a5d6a7;background:#f8fffe">
+      <div class="card-title" style="color:var(--green)">✏️ Editing — ${formatDateLabel(editingDay)}</div>
+      <div class="entry-row">
+        <label>Packs</label>
+        <div class="stepper">
+          <button onclick="adjustBillEdit(-1)">−</button>
+          <span id="bill-edit-count">${editEntry.count}</span>
+          <button onclick="adjustBillEdit(1)">+</button>
+        </div>
+      </div>
+      <div class="entry-row">
+        <label>Type</label>
+        <select id="bill-edit-type">
+          ${state.milkTypes.map(t=>`<option value="${t.id}" ${editEntry.type===t.id?'selected':''}>${t.name} (₹${t.price})</option>`).join('')}
+        </select>
+      </div>
+      <div class="entry-row" style="gap:8px">
+        <button class="btn btn-primary" onclick="saveBillEdit()">✓ Save Change</button>
+        <button class="btn btn-danger"  onclick="deleteBillEdit()">Delete Day</button>
+        <button class="btn btn-secondary" onclick="cancelBillEdit()">Cancel</button>
+      </div>
+    </div>` : '';
+
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="btn btn-secondary" style="padding:7px 14px" onclick="navBillPeriod(-1)">← Prev Period</button>
+        <span style="font-size:15px;font-weight:600;color:var(--text)">${periodLabel}</span>
+        <button class="btn btn-secondary" style="padding:7px 14px" onclick="navBillPeriod(1)" ${isCurrentPeriod?'disabled style="opacity:.4;cursor:not-allowed"':''}>Next Period →</button>
+      </div>
+      ${isPastPeriod ? `<span style="font-size:12px;background:#fff3e0;color:#e65100;border:1px solid #ffcc80;padding:3px 10px;border-radius:6px;font-weight:600">Past Period</span>` : `<span style="font-size:12px;background:var(--green-light);color:var(--green);border:1px solid #a5d6a7;padding:3px 10px;border-radius:6px;font-weight:600">Current Period</span>`}
+    </div>
+
+    <div class="bill-card">
+      <div class="bill-title">🥛 Monthly Milk Bill</div>
+      <div class="bill-period">${fmtDate(period.start)} to ${fmtDate(period.end)}</div>
+      ${state.milkTypes.map(t => summary[t.id].count > 0 ? `<div class="bill-line"><span style="display:flex;align-items:center;gap:6px"><div class="color-dot" style="background:${t.color}"></div> ${t.name} — ${summary[t.id].count} packs × ₹${t.price}</span><strong>₹${summary[t.id].cost.toFixed(2)}</strong></div>` : '').join('')}
+      ${entries.length===0?`<div style="text-align:center;padding:24px;color:var(--muted)">No entries in this period yet</div>`:''}
+      <div class="bill-total"><span>Total Amount Due</span><span>₹${totalCost.toFixed(2)}</span></div>
+    </div>
+
+    ${editPanel}
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-title">📋 Bill Details &nbsp;<span style="font-size:12px;font-weight:400;color:var(--muted)">Click any row to edit</span></div>
+      <table>
+        <thead><tr><th>Date</th><th>Packs</th><th>Type</th><th>Rate</th><th>Amount</th><th></th></tr></thead>
+        <tbody>
+          ${entries.map(([d,e])=>{
+            const t = getTypeObj(e.type);
+            return `
+            <tr style="${editingDay===d?'background:#e8f5ee;':''}">
+              <td>${formatDateLabel(d)}</td>
+              <td><strong>${e.count}</strong></td>
+              <td><span class="badge" style="background:${t.color}22; color:${t.color}">⬤ ${t.name}</span></td>
+              <td>₹${t.price}</td>
+              <td>₹${(e.count * t.price).toFixed(2)}</td>
+              <td><button class="btn btn-secondary" style="padding:4px 12px;font-size:12px" onclick="startBillEdit('${d}')">✏️ Edit</button></td>
+            </tr>`}).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted)">No data for this period</td></tr>'}
+        </tbody>
+      </table>
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <button class="btn btn-secondary" style="font-size:13px" onclick="addMissingDay()">+ Add missing day in this period</button>
+      </div>
+    </div>`;
+}
+
+function renderSettings() {
+  const typesHtml = state.milkTypes.map(t => `
+    <div class="price-row" style="margin-bottom:8px">
+      <div class="price-label">
+        <div class="color-dot" style="background:${t.color}"></div>
+        <input type="text" value="${t.name}" id="type-name-${t.id}" style="width:100px; padding:4px">
+      </div>
+      <input type="number" id="type-price-${t.id}" value="${t.price}" step="0.5" min="0" style="width:80px; padding:4px">
+      <span style="font-size:13px;color:var(--muted)">₹</span>
+      <input type="color" id="type-color-${t.id}" value="${t.color}" style="width:40px;height:30px;padding:0;border:none">
+      <button class="btn btn-danger" style="padding:4px 8px; font-size:12px" onclick="deleteMilkType('${t.id}')">Delete</button>
+    </div>
+  `).join('');
+
+  return `
+    <div class="card">
+      <div class="card-title">💰 Milk Types & Prices</div>
+      ${typesHtml}
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
+        <div style="font-size:13px; font-weight:600; margin-bottom:8px">Add New Milk Type</div>
+        <div class="price-row">
+          <input type="text" id="new-type-name" placeholder="Name" style="width:100px; padding:6px">
+          <input type="number" id="new-type-price" placeholder="Price" step="0.5" min="0" style="width:80px; padding:6px">
+          <input type="color" id="new-type-color" value="#888888" style="width:40px;height:32px;padding:0;border:none">
+          <button class="btn btn-secondary" onclick="addMilkType()" style="padding:6px 12px">Add</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveTypes()" style="margin-top:16px">Save Types & Prices</button>
+    </div>
+    <div class="card">
+      <div class="card-title">⚙️ Default Settings</div>
+      <div class="entry-row">
+        <label>Default packs</label>
+        <div class="stepper">
+          <button onclick="adjustDefault(-1)">−</button>
+          <span id="def-count">${state.defaultCount}</span>
+          <button onclick="adjustDefault(1)">+</button>
+        </div>
+      </div>
+      <div class="entry-row">
+        <label>Default type</label>
+        <select id="def-type">
+          ${state.milkTypes.map(t=>`<option value="${t.id}" ${state.defaultType===t.id?'selected':''}>${t.name}</option>`).join('')}
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="saveDefaults()">Save Defaults</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📅 Bill Period Settings</div>
+      <div class="entry-row">
+        <label>Billing cycle starts on day:</label>
+        <input type="number" id="bill-start-day" value="${state.billPeriodStartDay}" min="1" max="28" style="width:60px">
+      </div>
+      <button class="btn btn-primary" onclick="saveBillPeriod()">Save Bill Period</button>
+      <p style="font-size:13px;color:var(--muted);margin-top:12px">
+        e.g., If set to 6, a period runs from the 6th of one month to the 5th of the next month.
+      </p>
+    </div>`;
+}
+
+function adjustToday(delta) {
+  const el = document.getElementById('today-count');
+  if(!el) return;
+  let v = parseInt(el.textContent) + delta;
+  el.textContent = Math.max(0, v);
+}
+
+async function saveToday() {
+  const countEl = document.getElementById('today-count');
+  const typeEl  = document.getElementById('today-type');
+  if(!countEl||!typeEl) return;
+  state.entries[today()] = { count: parseInt(countEl.textContent), type: typeEl.value };
+  render();
+  await saveStateToFile();
+}
+
+async function clearToday() {
+  delete state.entries[today()];
+  render();
+  await saveStateToFile();
+}
+
+function selectDay(ds, e) {
+  state.selectedDates = state.selectedDates || [];
+  if (isMultiSelect || (e && (e.ctrlKey || e.metaKey))) {
+    if (state.selectedDates.includes(ds)) {
+      state.selectedDates = state.selectedDates.filter(d => d !== ds);
+    } else {
+      state.selectedDates.push(ds);
+    }
+  } else {
+    state.selectedDates = [ds];
+  }
+  render();
+  if (!isMultiSelect && !(e && (e.ctrlKey || e.metaKey))) {
+    document.getElementById('day-editor')?.scrollIntoView({behavior:'smooth'});
+  }
+}
+
+function adjustSel(delta) {
+  const el = document.getElementById('sel-count');
+  if(!el) return;
+  el.textContent = Math.max(0, parseInt(el.textContent) + delta);
+}
+
+async function saveSel() {
+  const countEl = document.getElementById('sel-count');
+  const typeEl  = document.getElementById('sel-type');
+  if(!countEl||!typeEl || !state.selectedDates || state.selectedDates.length === 0) return;
+  const count = parseInt(countEl.textContent);
+  const type = typeEl.value;
+  state.selectedDates.forEach(ds => {
+    state.entries[ds] = { count, type };
+  });
+  render();
+  await saveStateToFile();
+}
+
+async function clearSel() {
+  if (!state.selectedDates || state.selectedDates.length === 0) return;
+  state.selectedDates.forEach(ds => {
+    delete state.entries[ds];
+  });
+  render();
+  await saveStateToFile();
+}
+
+function navMonth(delta) {
+  let m = state.viewMonth + delta;
+  let y = state.viewYear;
+  if(m > 11){ m=0; y++; }
+  if(m < 0){ m=11; y--; }
+  state.viewMonth = m;
+  state.viewYear  = y;
+  render();
+}
+
+function adjustDefault(delta) {
+  const el = document.getElementById('def-count');
+  if(!el) return;
+  el.textContent = Math.max(1, parseInt(el.textContent) + delta);
+}
+
+async function saveTypes() {
+  state.milkTypes.forEach(t => {
+    const nameEl = document.getElementById(`type-name-${t.id}`);
+    const priceEl = document.getElementById(`type-price-${t.id}`);
+    const colorEl = document.getElementById(`type-color-${t.id}`);
+    if(nameEl) t.name = nameEl.value;
+    if(priceEl) t.price = parseFloat(priceEl.value) || 0;
+    if(colorEl) t.color = colorEl.value;
+  });
+  render();
+  await saveStateToFile();
+}
+
+async function addMilkType() {
+  const name = document.getElementById('new-type-name').value.trim();
+  const price = parseFloat(document.getElementById('new-type-price').value) || 0;
+  const color = document.getElementById('new-type-color').value;
+  if(!name) { toast("Name is required"); return; }
+  const id = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if(state.milkTypes.find(t=>t.id===id)) { toast("Type already exists"); return; }
+  state.milkTypes.push({ id, name, price, color });
+  render();
+  await saveStateToFile();
+}
+
+async function deleteMilkType(id) {
+  if(!confirm("Delete this milk type?")) return;
+  state.milkTypes = state.milkTypes.filter(t => t.id !== id);
+  if(state.defaultType === id && state.milkTypes.length > 0) {
+    state.defaultType = state.milkTypes[0].id;
+  }
+  render();
+  await saveStateToFile();
+}
+
+async function saveDefaults() {
+  const countEl = document.getElementById('def-count');
+  const typeEl  = document.getElementById('def-type');
+  if(!countEl||!typeEl) return;
+  state.defaultCount = parseInt(countEl.textContent);
+  state.defaultType  = typeEl.value;
+  await saveStateToFile();
+}
+
+async function saveBillPeriod() {
+  const day = parseInt(document.getElementById('bill-start-day').value);
+  if(day >= 1 && day <= 28) {
+    state.billPeriodStartDay = day;
+    render();
+    await saveStateToFile();
+  } else {
+    toast("Please enter a day between 1 and 28");
+  }
+}
+
+function startBillEdit(ds) {
+  state.billEditDate = ds;
+  render();
+  setTimeout(()=>document.getElementById('bill-edit-panel')?.scrollIntoView({behavior:'smooth'}),50);
+}
+
+function adjustBillEdit(delta) {
+  const el = document.getElementById('bill-edit-count');
+  if(!el) return;
+  el.textContent = Math.max(0, parseInt(el.textContent) + delta);
+}
+
+async function saveBillEdit() {
+  const countEl = document.getElementById('bill-edit-count');
+  const typeEl  = document.getElementById('bill-edit-type');
+  if(!countEl||!typeEl||!state.billEditDate) return;
+  state.entries[state.billEditDate] = { count: parseInt(countEl.textContent), type: typeEl.value };
+  state.billEditDate = null;
+  render();
+  await saveStateToFile();
+}
+
+async function deleteBillEdit() {
+  if(!state.billEditDate) return;
+  if(!confirm(`Delete entry for ${formatDateLabel(state.billEditDate)}?`)) return;
+  delete state.entries[state.billEditDate];
+  state.billEditDate = null;
+  render();
+  await saveStateToFile();
+}
+
+function cancelBillEdit() {
+  state.billEditDate = null;
+  render();
+}
+
+function addMissingDay() {
+  const period = billPeriodOffset === 0 ? getBillPeriod() : getBillPeriodByOffset(billPeriodOffset);
+  const missing = [];
+  let d = new Date(period.start);
+  while(d <= period.end) {
+    const ds = fmt(d);
+    if(!state.entries[ds]) missing.push(ds);
+    d.setDate(d.getDate()+1);
+  }
+  if(missing.length === 0){ toast('All days in this period already have entries'); return; }
+  state.billEditDate = missing[0];
+  render();
+  setTimeout(()=>document.getElementById('bill-edit-panel')?.scrollIntoView({behavior:'smooth'}),50);
+}
+
+function fmtDate(d) {
+  return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+}
+
+function formatDateLabel(ds) {
+  const d = parseDate(ds);
+  return d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2800);
+}
+
+</script>
+</body>
+</html>
