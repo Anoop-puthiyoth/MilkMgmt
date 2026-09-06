@@ -109,16 +109,10 @@ tr:hover td{background:#fafafa}
     <div style="font-size:40px;margin-bottom:16px">🥛</div>
     <h2>Milk Tracker Data</h2>
     <p style="color:var(--muted); margin: 16px 0; font-size:14px; line-height:1.6">
-      Please select your Milk Tracker Excel file to continue.<br>
-      This allows the app to save directly to your local file.
+      Loading your Milk Tracker Excel file from cloud storage.
     </p>
     <div style="display:flex; gap:12px; justify-content:center; margin-top:24px; flex-wrap:wrap">
-      <button class="btn btn-primary" onclick="openFile()">Open Existing File</button>
-      <button class="btn btn-secondary" onclick="createFile()">Create New File</button>
-      <div id="reconnect-btn" style="display:none; width:100%; margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
-        <p style="font-size:12px; color:var(--muted); margin-bottom:8px">Previously connected file found:</p>
-        <button class="btn btn-primary" style="background:#1565c0" onclick="reconnectFile()">Reconnect to <span id="reconnect-name"></span></button>
-      </div>
+      <button class="btn btn-primary" onclick="initApp()">Retry</button>
     </div>
   </div>
 </div>
@@ -137,74 +131,24 @@ tr:hover td{background:#fafafa}
 <div class="toast" id="toast"></div>
 
 <script>
-let fileHandle = null;
 let state = defaultState();
 
-const DB_NAME = 'MilkTrackerDB';
-const STORE_NAME = 'handles';
-
-function initDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME);
-    request.onsuccess = e => resolve(e.target.result);
-    request.onerror = () => reject();
-  });
-}
-
-async function setFileHandle(handle) {
-  const db = await initDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(handle, 'excelFile');
-    tx.oncomplete = () => resolve();
-  });
-}
-
-async function getFileHandle() {
-  const db = await initDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const request = tx.objectStore(STORE_NAME).get('excelFile');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => resolve(null);
-  });
-}
-
-async function verifyPermission(fileHandle, withUserGesture = false) {
-  const opts = { mode: 'readwrite' };
-  if ((await fileHandle.queryPermission(opts)) === 'granted') {
-    return true;
-  }
-  if (withUserGesture) {
-    if ((await fileHandle.requestPermission(opts)) === 'granted') {
-      return true;
-    }
-  }
-  return false;
-}
+// Set these values before loading the page, for example in a small script in index.html:
+// window.MILK_TRACKER_FILE_URL = 'https://bucket.s3.amazonaws.com/MilkTracker.xlsx';
+// window.MILK_TRACKER_UPLOAD_URL = 'https://api.example.com/milk-tracker/upload';
+const CLOUD_FILE_URL = window.MILK_TRACKER_FILE_URL || './MilkTracker.xlsx';
+const CLOUD_UPLOAD_URL = window.MILK_TRACKER_UPLOAD_URL || '/api/milk-tracker/upload';
+let cloudFileLoaded = false;
 
 async function initApp() {
-  fileHandle = await getFileHandle();
-  if (fileHandle) {
-    const hasPerm = await verifyPermission(fileHandle, false);
-    if (hasPerm) {
-      await loadStateFromFile();
-      document.getElementById('file-overlay').style.display = 'none';
-      render();
-    } else {
-      document.getElementById('reconnect-btn').style.display = 'inline-block';
-      document.getElementById('reconnect-name').textContent = fileHandle.name;
-    }
-  }
-}
-
-async function reconnectFile() {
-  const hasPerm = await verifyPermission(fileHandle, true);
-  if (hasPerm) {
+  try {
     await loadStateFromFile();
+    cloudFileLoaded = true;
     document.getElementById('file-overlay').style.display = 'none';
     render();
+  } catch (e) {
+    console.error('Cloud file load failed', e);
+    toast('Could not load the Excel file from S3.');
   }
 }
 
@@ -228,39 +172,26 @@ function defaultState() {
 }
 
 async function openFile() {
-  try {
-    [fileHandle] = await window.showOpenFilePicker({
-      types: [{ description: 'Excel Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }]
-    });
-    await setFileHandle(fileHandle);
-    await loadStateFromFile();
-    document.getElementById('file-overlay').style.display = 'none';
-    render();
-  } catch (e) {
-    console.error(e);
-  }
+  await initApp();
 }
 
 async function createFile() {
-  try {
-    fileHandle = await window.showSaveFilePicker({
-      suggestedName: 'MilkTracker.xlsx',
-      types: [{ description: 'Excel Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }]
-    });
-    await setFileHandle(fileHandle);
-    state = defaultState();
-    await saveStateToFile();
-    document.getElementById('file-overlay').style.display = 'none';
-    render();
-  } catch (e) {
-    console.error(e);
-  }
+  state = defaultState();
+  cloudFileLoaded = true;
+  document.getElementById('file-overlay').style.display = 'none';
+  render();
+  await saveStateToFile();
 }
 
 async function loadStateFromFile() {
   try {
-    const file = await fileHandle.getFile();
-    const data = await file.arrayBuffer();
+    const response = await fetch(CLOUD_FILE_URL, { cache: 'no-store' });
+    if (response.status === 404) {
+      state = defaultState();
+      return;
+    }
+    if (!response.ok) throw new Error(`Workbook download failed: ${response.status}`);
+    const data = await response.arrayBuffer();
     const wb = XLSX.read(data, {type: 'array'});
     
     if (wb.Sheets['Settings']) {
@@ -341,12 +272,12 @@ async function loadStateFromFile() {
     });
   } catch(e) {
     console.error(e);
-    toast("Error reading file.");
+    throw e;
   }
 }
 
 async function saveStateToFile() {
-  if (!fileHandle) return;
+  if (!cloudFileLoaded) return;
   toast("Saving...");
   const wb = XLSX.utils.book_new();
 
@@ -404,13 +335,28 @@ async function saveStateToFile() {
 
   const wbout = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
   try {
-    const writable = await fileHandle.createWritable();
-    await writable.write(wbout);
-    await writable.close();
+    const tokenResponse = await fetch(CLOUD_UPLOAD_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        key: 'MilkTracker.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+    });
+    if (!tokenResponse.ok) throw new Error(`Upload URL request failed: ${tokenResponse.status}`);
+    const { uploadUrl } = await tokenResponse.json();
+    if (!uploadUrl) throw new Error('Upload URL missing from API response');
+
+    const uploadResponse = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      body: wbout
+    });
+    if (!uploadResponse.ok) throw new Error(`Workbook upload failed: ${uploadResponse.status}`);
     toast("Saved successfully.");
   } catch (err) {
     console.error("Save failed", err);
-    toast("Failed to save to Excel. Browser permission required.");
+    toast("Failed to save the Excel file to S3.");
   }
 }
 
